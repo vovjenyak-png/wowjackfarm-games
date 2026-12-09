@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perfect Pour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful toy, same housing as Bug Squash.
+   IDEA: the round screen IS the top of the pot, seen from above.
+   PICTURE: terracotta rim at the edge, soil in the middle, water meter on the left arc.
+   COLOUR and TYPE: terracotta, soil brown, water blue, sweet-spot green; Baloo 2.
+   LAYOUT: device first, controls under it, levels + tuning + port notes below. */
+:root{color-scheme:dark;--bg:#0d1b22;--bg2:#13262f;--ink:#e9f5ef;--mut:#9db8ad;--leaf:#5fd36a;--gold:#ffc83d;--water:#3fa9ff;--line:#24414c}
+:root[data-theme=light]{color-scheme:light;--bg:#eef0ea;--bg2:#fff;--ink:#14231c;--mut:#556b60;--line:#cfd9d2}
+:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#eef0ea;--bg2:#fff;--ink:#14231c;--mut:#556b60;--line:#cfd9d2}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1100px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 20px;max-width:62ch}
+.stage{display:grid;place-items:center;padding:12px 0 8px}
+.bezel{width:min(380px,86vw);aspect-ratio:1;border-radius:50%;padding:7%;background:radial-gradient(circle at 30% 25%,#3a3f44,#121416 60%,#050607);box-shadow:0 24px 60px #0008,inset 0 2px 3px #fff3,inset 0 -6px 12px #000a;position:relative}
+.bezel::after{content:"";position:absolute;inset:6.2%;border-radius:50%;box-shadow:inset 0 0 0 2px #000,inset 0 0 18px #000c;pointer-events:none}
+canvas{display:block;width:100%;height:100%;border-radius:50%;touch-action:none;cursor:pointer;background:#2a1a10;user-select:none;-webkit-user-select:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 20px;border-radius:999px;border:2px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
+button.go{background:var(--water);border-color:var(--water);color:#04213a}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h2{font-size:24px;margin:36px 0 8px}
+table{border-collapse:collapse;width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:15px}th{color:var(--mut);font-weight:700}
+td.n{text-align:right;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:28px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card b{display:block;font-size:18px}.card span{color:var(--mut);font-size:15px}
+.tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 24px}
+label{display:block;font-weight:700}label small{color:var(--mut);font-weight:500;margin-left:6px}
+input[type=range]{width:100%;accent-color:var(--water);min-height:32px}
+ul{padding-left:20px;color:var(--mut)}li{margin:4px 0}code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}}
+</style>
+</head>
+<body>
+<main class="band">
+<h1>Perfect Pour</h1>
+<p class="sub">Mini game 2. You're looking straight down into the pot. Tilt the device to pour: the further you tip it, the harder the water flows, and the blue arc on the left fills up. Tip it back level so the arc stops inside the green band. Hold it level for a second and the pour is judged. Five pours, one per growth stage.</p>
+<p class="sub"><b>In this preview:</b> a web page can't read the motion sensor here, so <b>press and drag down</b> on the screen to tilt (further down = more tilt), and let go to level out.</p>
+
+<div class="stage"><div class="bezel"><canvas id="cv" width="480" height="480" aria-label="Perfect Pour game screen, 240 by 240 round display, top view of a pot"></canvas></div></div>
+<div class="row">
+  <button class="go" id="start">Start round</button>
+  <button id="mute" aria-pressed="false">Sound on</button>
+</div>
+
+<div class="legend">
+  <div class="card"><b>💧💧💧 Perfect</b><span>Middle of the green band. 100 points, and perfects in a row multiply (×1.5, ×2, ×2.5…).</span></div>
+  <div class="card"><b>💧💧 Good</b><span>Anywhere inside the band. 50 points, the streak keeps going.</span></div>
+  <div class="card"><b>💧 Too dry</b><span>Let go below the band. 10 points, streak lost.</span></div>
+  <div class="card"><b>✖ Soggy / flooded</b><span>Above the band a puddle forms; at 100% it spills over the rim. 0 points, streak lost.</span></div>
+</div>
+
+<h2>The five pours</h2>
+<table class="stack">
+  <thead><tr><th>Pour</th><th>Stage</th><th>Starts at</th><th>Green band</th><th>Twist</th></tr></thead>
+  <tbody id="levels"></tbody>
+</table>
+
+<h2>Tuning</h2>
+<p class="sub">Changes apply from the next round.</p>
+<div class="tune">
+  <label for="t-dz">Tilt before water starts <small id="v-dz"></small></label><input type="range" id="t-dz" min="3" max="25" step="1" value="10">
+  <label for="t-fm">Top flow <small id="v-fm"></small></label><input type="range" id="t-fm" min="25" max="110" step="5" value="55">
+  <label for="t-full">Tilt for top flow <small id="v-full"></small></label><input type="range" id="t-full" min="30" max="80" step="5" value="55">
+  <label for="t-bw">Band width <small id="v-bw"></small></label><input type="range" id="t-bw" min="0.5" max="1.6" step="0.1" value="1">
+</div>
+
+<h2>Notes for the device build</h2>
+<ul>
+  <li>No pictures needed: rim, soil, wet patch, puddle and water are all drawn with circles, arcs and lines on the <code>240 × 240</code> screen. The soil texture is drawn once at start-up and reused.</li>
+  <li>Input is one number: the tilt angle in degrees. On the device, read it from the motion sensor (e.g. the QMI8658 on round ESP32-S3 boards): <code>tilt = atan2(√(ax²+ay²), az)</code>, smoothed with a simple low-pass filter (about 0.15). Any tilt direction counts, so it works however the device is held.</li><li>Water already in the air keeps landing for 0.25 s after you level out, which is what makes stopping in time the skill. The pour is judged after 1 s level, so a quick top-up is allowed.</li>
+  <li>The left arc is the same water meter as in the pet game, so the result can set the pet's real moisture %.</li>
+  <li>The right arc shows the tilt; the white tick on it marks where water starts.</li>
+</ul>
+</main>
+
+<script>
+{
+const cv=document.getElementById('cv'),c=cv.getContext('2d');c.scale(2,2);
+const W=240,C=120,RIM_IN=101,RIM_OUT=120,IX=120,IY=100,SX=120,SY=126,TRAVEL=.25,LEVEL_T=1;
+let tiltIn=0,dragY=null,pressed=false;
+const $=id=>document.getElementById(id);
+const LEVELS=[
+  {name:'Seedling',start:15,lo:36,hi:54,flow:.6,twist:'Small can, gentle flow, wide band'},
+  {name:'Veg',start:22,lo:56,hi:72,flow:1,twist:'Normal'},
+  {name:'Thirsty',start:5,lo:72,hi:86,flow:1,dry:true,twist:'Cracked dry soil, long hold'},
+  {name:'Flowering',start:28,lo:62,hi:71,flow:1.35,twist:'Narrow band, the can pours faster'},
+  {name:'Buds',start:30,lo:63,hi:74,flow:1.25,drift:7,twist:'The band drifts up and down'}];
+$('levels').innerHTML=LEVELS.map((l,i)=>`<tr><td class="n">${i+1}</td><td>${l.name}</td><td class="n">${l.start}%</td><td class="n">${l.lo}–${l.hi}%</td><td>${l.twist}</td></tr>`).join('');
+const tune={dz:10,fm:55,full:55,bw:1};
+const fmt={dz:v=>v+'°',fm:v=>v+'%/s',full:v=>v+'°',bw:v=>'×'+(+v).toFixed(1)};
+for(const k in tune){const el=$('t-'+k);const u=()=>{tune[k]=+el.value;$('v-'+k).textContent=fmt[k](el.value)};el.addEventListener('input',u);u()}
+let best=0;try{best=+localStorage.getItem('wjf-pour-best')||0}catch(e){}
+
+/* ---------- soil texture, drawn once ---------- */
+function rnd(seed){return()=>{seed=(seed*16807)%2147483647;return seed/2147483647}}
+function soilLayer(dry){const o=document.createElement('canvas');o.width=o.height=480;const g=o.getContext('2d');g.scale(2,2);const r=rnd(dry?7:3);
+  g.fillStyle=dry?'#8a6748':'#5b3d27';g.beginPath();g.arc(C,C,RIM_IN,0,7);g.fill();g.save();g.clip();
+  for(let i=0;i<1400;i++){const x=r()*W,y=r()*W,s=.4+r()*1.6,t=r();g.fillStyle=dry?(t<.5?'#a07d5a':'#6e5137'):(t<.45?'#4a301e':t<.85?'#6e4b31':'#7d5a3c');g.beginPath();g.arc(x,y,s,0,7);g.fill()}
+  for(let i=0;i<70;i++){const x=r()*W,y=r()*W;g.fillStyle='#e9e4d8';g.beginPath();g.arc(x,y,.8+r()*1.3,0,7);g.fill()} // perlite
+  for(let i=0;i<26;i++){const x=r()*W,y=r()*W,a=r()*3;g.save();g.translate(x,y);g.rotate(a);g.fillStyle=dry?'#7a5232':'#3a2414';g.fillRect(-3,-1.3,6+r()*4,2.6);g.restore()} // bark
+  if(dry){g.strokeStyle='#4a3220';g.lineWidth=1.2;for(let k=0;k<9;k++){let x=C+(r()-.5)*150,y=C+(r()-.5)*150;g.beginPath();g.moveTo(x,y);for(let j=0;j<6;j++){x+=(r()-.5)*28;y+=(r()-.5)*28;g.lineTo(x,y)}g.stroke()}}
+  const sh=g.createRadialGradient(C,C,RIM_IN-26,C,C,RIM_IN);sh.addColorStop(0,'#0000');sh.addColorStop(1,'#000a');g.fillStyle=sh;g.fillRect(0,0,W,W);
+  g.restore();return o}
+const SOIL=soilLayer(false),DRY=soilLayer(true);
+
+/* ---------- sound ---------- */
+let ac=null,muted=false;
+function beep(f,d,type='sine',vol=.06){if(muted)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(Math.max(40,f*.6),ac.currentTime+d);g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+/* ---------- game ---------- */
+let G=null,state='title',T=0,last=0;
+function newRound(){G={i:0,score:0,streak:0,results:[],hinted:false};startPour();state='play';beep(520,.15,'triangle')}
+function startPour(){const L=LEVELS[G.i];Object.assign(G,{L,m:L.start,phase:'ready',armed:false,air:[],level:0,poured:false,flood:false,spill:0,res:null,resT:0,drops:[],ripples:[],tilt:G.tilt||0})}
+function band(){const L=G.L,mid=(L.lo+L.hi)/2+(L.drift?Math.sin(T*1.3)*L.drift:0),half=(L.hi-L.lo)/2*tune.bw;return[mid-half,mid+half,mid]}
+function flowAt(t){const p=Math.min(1,Math.max(0,(t-tune.dz)/(tune.full-tune.dz)));return tune.fm*Math.pow(p,1.4)*G.L.flow}
+function flow(){return flowAt(G.tilt)}
+function press(y){if(state!=='play'){newRound();$('start').textContent='Restart';return false}pressed=true;dragY=y;return true}
+function release(){pressed=false;dragY=null}
+function judge(){const[lo,hi,mid]=band(),m=G.m;let r;
+  if(G.flood)r='flood';else if(m>hi)r='soggy';else if(m<lo)r='dry';else r=Math.abs(m-mid)<=Math.max(2.2,(hi-lo)*.17)?'perfect':'good';
+  let pts=0;if(r==='perfect'){G.streak++;pts=Math.round(100*(1+.5*(G.streak-1)))}else if(r==='good'){pts=50}else{G.streak=0;pts=r==='dry'?10:0}
+  G.score+=pts;G.res={r,pts,m:Math.round(m)};G.results.push(r);G.phase='result';G.resT=0;
+  ({perfect:()=>{beep(880,.12,'triangle');setTimeout(()=>beep(1320,.2,'triangle'),110)},good:()=>beep(700,.2,'triangle'),dry:()=>beep(260,.3),soggy:()=>beep(180,.35,'sawtooth',.05),flood:()=>beep(140,.45,'sawtooth',.06)})[r]()}
+function update(dt){T+=dt;if(state!=='play')return;
+  if(!pressed)tiltIn=Math.max(0,tiltIn-dt*220); // in the preview, letting go levels the device out
+  G.tilt+=(tiltIn-G.tilt)*Math.min(1,dt*14); // the same low-pass the device would use
+  if(G.phase==='ready'&&!G.armed&&G.tilt<=tune.dz)G.armed=true; // must come back level before the next pour starts
+  const f=((G.phase==='ready'&&G.armed)||G.phase==='pour')?flow():0;
+  if(f>0){G.phase='pour';G.poured=true;G.hinted=true;G.level=0;const a=f*dt;G.air.push({t:TRAVEL,a});
+    const n=1+Math.round(f/14);for(let k=0;k<n;k++)G.drops.push({p:0,dx:(Math.random()-.5)*(6+f/6),sp:3.2+Math.random()*1.5});
+    if(Math.random()<dt*(4+f/8))beep(300+Math.random()*200,.05,'sine',.015)}
+  else if(G.phase==='pour'){G.level+=dt;if(!G.air.length&&G.level>=LEVEL_T)judge()}
+  for(const q of G.air)q.t-=dt;
+  for(const q of G.air.filter(q=>q.t<=0)){G.m+=q.a;if(G.m>=100){G.m=100;G.flood=true}}
+  G.air=G.air.filter(q=>q.t>0);
+  for(const d of G.drops)d.p+=dt*d.sp;
+  if(G.drops.some(d=>d.p>=1)&&G.m>40&&Math.random()<.5)G.ripples.push({r:2,a:.7});
+  G.drops=G.drops.filter(d=>d.p<1);
+  for(const r of G.ripples){r.r+=dt*28;r.a-=dt*.9}G.ripples=G.ripples.filter(r=>r.a>0);
+  if(G.flood)G.spill=Math.min(1,G.spill+dt*.8);
+  if(G.phase==='result'){G.resT+=dt;if(G.resT>1.6){G.i++;if(G.i>=LEVELS.length)end();else startPour()}}
+}
+function end(){state='over';G.master=G.results.every(r=>r==='perfect');if(G.master)G.score+=250;
+  G.newBest=G.score>best;if(G.newBest){best=G.score;try{localStorage.setItem('wjf-pour-best',best)}catch(e){}}
+  $('start').textContent='Play again'}
+
+/* ---------- drawing ---------- */
+function rim(){const g=c.createRadialGradient(C-30,C-40,60,C,C,RIM_OUT);g.addColorStop(0,'#e08a52');g.addColorStop(.75,'#c96b37');g.addColorStop(1,'#8e4320');
+  c.fillStyle=g;c.beginPath();c.arc(C,C,RIM_OUT,0,Math.PI*2);c.arc(C,C,RIM_IN,Math.PI*2,0,true);c.fill();
+  c.strokeStyle='#f3a874';c.lineWidth=1.5;c.beginPath();c.arc(C,C,RIM_IN+3,Math.PI*1.05,Math.PI*1.7);c.stroke();
+  c.strokeStyle='#5c2a12';c.lineWidth=2;c.beginPath();c.arc(C,C,RIM_IN,0,7);c.stroke()}
+function soil(){const dry=G&&G.L.dry;c.drawImage(dry?DRY:SOIL,0,0,W,W);if(!G)return;
+  const m=G.m/100,R=18+92*Math.pow(m,.75);
+  c.save();c.beginPath();c.arc(C,C,RIM_IN,0,7);c.clip();
+  const w=c.createRadialGradient(IX,IY,0,IX,IY,R);w.addColorStop(0,`rgba(18,9,3,${.35+.35*m})`);w.addColorStop(.75,`rgba(18,9,3,${.25+.3*m})`);w.addColorStop(1,'rgba(18,9,3,0)');
+  c.fillStyle=w;c.fillRect(0,0,W,W);
+  stem(m);
+  const[lo,hi]=band();const over=Math.max(0,(G.m-Math.min(hi,90))/(100-Math.min(hi,90)));
+  if(over>0||G.flood){const P=10+78*Math.max(over,G.spill);const p=c.createRadialGradient(IX,IY,0,IX,IY,P);p.addColorStop(0,'rgba(110,170,220,.55)');p.addColorStop(.85,'rgba(80,140,200,.4)');p.addColorStop(1,'rgba(80,140,200,0)');
+    c.fillStyle=p;c.beginPath();c.arc(IX,IY,P,0,7);c.fill();c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1.5;c.beginPath();c.arc(IX-P*.25,IY-P*.3,P*.45,Math.PI*1.1,Math.PI*1.5);c.stroke()}
+  for(const r of G.ripples){c.strokeStyle=`rgba(180,220,255,${r.a*.6})`;c.lineWidth=1.2;c.beginPath();c.ellipse(IX,IY,r.r,r.r*.9,0,0,7);c.stroke()}
+  c.restore()}
+function stem(m){ // seen from above: the stalk rising toward you, its shadow on the soil, two lower leaf stalks
+  c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(SX+7,SY+6,11,7,.6,0,Math.PI*2);c.fill();
+  c.fillStyle=`rgba(20,10,4,${.35+.3*m})`;c.beginPath();c.ellipse(SX,SY+1,13,10,0,0,Math.PI*2);c.fill();
+  c.strokeStyle='#4d8a35';c.lineCap='round';
+  for(const [a,l] of [[-.5,20],[2.6,18]]){c.lineWidth=3;c.beginPath();c.moveTo(SX,SY);const ex=SX+Math.cos(a)*l,ey=SY+Math.sin(a)*l;c.quadraticCurveTo(SX+Math.cos(a)*l*.5,SY+Math.sin(a)*l*.5-4,ex,ey);c.stroke();
+    c.fillStyle='#5fa040';c.save();c.translate(ex,ey);c.rotate(a);c.beginPath();c.ellipse(5,0,7,3.2,0,0,Math.PI*2);c.fill();c.strokeStyle='#3c6e2a';c.lineWidth=.8;c.beginPath();c.moveTo(0,0);c.lineTo(11,0);c.stroke();c.restore()}
+  const g=c.createRadialGradient(SX-3,SY-3,1,SX,SY,9);g.addColorStop(0,'#c4ec8e');g.addColorStop(.6,'#6fae45');g.addColorStop(1,'#3e6f28');
+  c.fillStyle=g;c.beginPath();c.arc(SX,SY,8.5,0,Math.PI*2);c.fill();c.strokeStyle='#2f5520';c.lineWidth=1;c.stroke();
+  c.fillStyle='#e6ffd0aa';c.beginPath();c.arc(SX-3,SY-3,2,0,Math.PI*2);c.fill();c.lineCap='butt'}
+function spillOver(){if(!G||!G.spill)return;c.save();c.globalAlpha=G.spill;
+  for(let k=0;k<7;k++){const a=Math.PI*(.15+k*.25)+Math.sin(T+k)*.05;c.strokeStyle='rgba(120,185,240,.75)';c.lineWidth=4;c.lineCap='round';
+    c.beginPath();c.moveTo(C+Math.cos(a)*(RIM_IN-4),C+Math.sin(a)*(RIM_IN-4));c.lineTo(C+Math.cos(a)*(RIM_OUT+2),C+Math.sin(a)*(RIM_OUT+2));c.stroke()}
+  c.restore()}
+function can(){const tl=G?Math.min(1,G.tilt/tune.full):0,y=-8+tl*14;
+  c.save();c.translate(C,y);c.fillStyle='#000a';c.beginPath();c.ellipse(4,30,26,10,0,0,7);c.fill();
+  c.fillStyle='#4f8f6a';c.fillRect(-7,-30,14,40);
+  const g=c.createRadialGradient(-6,18,2,0,22,22);g.addColorStop(0,'#c9e8d4');g.addColorStop(1,'#5aa078');c.fillStyle=g;c.beginPath();c.ellipse(0,22,22+tl*2,14+tl*3,0,0,7);c.fill();
+  c.fillStyle='#2f5e45';for(let i=0;i<14;i++){const a=i/14*Math.PI*2,rr=i%2?7:13;c.beginPath();c.arc(Math.cos(a)*rr*1.3,22+Math.sin(a)*rr*.75,1.3,0,7);c.fill()}
+  c.restore();
+  if(!G)return;
+  for(const d of G.drops){const sx=C+d.dx*.6,sy=y+26,ex=IX+d.dx*1.6,ey=IY,x=sx+(ex-sx)*d.p,yy=sy+(ey-sy)*d.p,s=1.2+d.p*1.4;c.fillStyle='rgba(150,210,255,.9)';c.beginPath();c.ellipse(x,yy,s*.8,s*1.6,0,0,7);c.fill()}}
+function arcs(){const a0=Math.PI*.69,a1=Math.PI*1.31,R=110.5,A=v=>a0+(a1-a0)*v/100;
+  c.lineCap='round';c.lineWidth=9;c.strokeStyle='#0b1622cc';c.beginPath();c.arc(C,C,R,a0,a1);c.stroke();
+  if(G){const[lo,hi,mid]=band();c.lineWidth=9;c.strokeStyle='#3ddc6a';c.beginPath();c.arc(C,C,R,A(lo),A(hi));c.stroke();
+    c.strokeStyle='#d8ffe2';c.lineWidth=11;c.beginPath();c.arc(C,C,R,A(mid)-.012,A(mid)+.012);c.stroke();
+    c.lineWidth=5;c.strokeStyle='#3fa9ff';c.beginPath();c.arc(C,C,R,a0,A(Math.max(.5,G.m)));c.stroke();
+    // right arc: flow strength
+    const b0=Math.PI*1.69,b1=Math.PI*2.31,TMAX=75,f=Math.min(1,G.tilt/TMAX),B=v=>b1-(b1-b0)*v;
+    c.lineWidth=9;c.strokeStyle='#0b1622cc';c.beginPath();c.arc(C,C,R,b0,b1);c.stroke();
+    if(f>0){c.lineWidth=5;c.strokeStyle=G.tilt>tune.dz?(G.tilt>tune.full*.8?'#ff8a3d':'#ffc83d'):'#ffffff66';c.beginPath();c.arc(C,C,R,B(f),b1);c.stroke()}
+    c.strokeStyle='#fff';c.lineWidth=11;c.beginPath();c.arc(C,C,R,B(tune.dz/TMAX)-.01,B(tune.dz/TMAX)+.01);c.stroke();
+    txt(Math.round(G.tilt)+'°',C+82,C,12,'#ffe59a',800)
+    txt(Math.round(G.m)+'%',C-82,C,12,'#bfe3ff',800)}
+  c.lineCap='butt'}
+function txt(s,x,y,size,col,w=800){c.font=`${w} ${size}px "Baloo 2",system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=3.5;c.strokeStyle='#1a0e06';c.strokeText(s,x,y);c.fillStyle=col;c.fillText(s,x,y)}
+function pill(x,y,w,h){c.fillStyle='#120a05cc';c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,h/2);c.fill()}
+function hud(){pill(C,196,108,22);txt(`${G.i+1}/5 · ${G.L.name}`,C,196,12,'#fff',700);
+  for(let i=0;i<5;i++){const r=G.results[i];c.fillStyle=!r?'#ffffff33':r==='perfect'?'#3ddc6a':r==='good'?'#9be07a':r==='dry'?'#e0b04a':'#ff5a5f';c.beginPath();c.arc(C-24+i*12,214,3.6,0,7);c.fill()}
+  pill(C,166,56,20);txt(String(G.score),C,166,13,'#ffe59a');
+  if(G.phase==='ready'&&!G.hinted&&G.i===0){c.globalAlpha=.6+.4*Math.sin(T*5);txt('tilt to pour',C,150,15,'#fff');c.globalAlpha=1;txt('level out in the green',C,74,11,'#bff5cc',700)}
+  if(G.phase==='pour'&&G.level>0&&!G.air.length){c.strokeStyle='#ffffffaa';c.lineWidth=2.5;c.beginPath();c.arc(SX,SY,14,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,G.level/LEVEL_T));c.stroke()}
+  if(G.phase==='result'){const R=G.res,k=Math.min(1,G.resT*5),lab={perfect:'PERFECT!',good:'GOOD',dry:'TOO DRY',soggy:'SOGGY',flood:'FLOODED!'}[R.r],col={perfect:'#3ddc6a',good:'#9be07a',dry:'#ffc83d',soggy:'#7fc4ff',flood:'#ff5a5f'}[R.r];
+    c.save();c.translate(C,112);c.scale(.6+.4*k,.6+.4*k);txt(lab,0,0,26,col);txt((R.pts?'+'+R.pts:'0')+(R.r==='perfect'&&G.streak>1?'  streak ×'+(1+.5*(G.streak-1)):''),0,24,13,'#fff',700);c.restore()}}
+function draw(){c.clearRect(0,0,W,W);soil();rim();spillOver();arcs();can();
+  if(state==='play')hud();
+  if(state==='title'){c.fillStyle='#0008';c.beginPath();c.arc(C,C,RIM_OUT,0,7);c.fill();
+    txt('PERFECT',C,92,28,'#7fc4ff');txt('POUR',C,120,30,'#fff');txt('tap to start',C,160,15,'#ffc83d');txt('then tilt to pour',C,178,11,'#e9f5ef',700);if(best)txt('best '+best,C,196,12,'#e9f5ef',700)}
+  if(state==='over'){c.fillStyle='#000c';c.beginPath();c.arc(C,C,RIM_OUT,0,7);c.fill();
+    txt(G.master?'MASTER GROWER!':'ROUND OVER',C,58,G.master?18:20,G.master?'#ffc83d':'#7fc4ff');
+    txt(String(G.score),C,98,38,'#fff');
+    const lab={perfect:'💧💧💧',good:'💧💧',dry:'💧',soggy:'✖',flood:'✖'};
+    G.results.forEach((r,i)=>{txt(`${LEVELS[i].name}`,C-30,128+i*14,10,'#cfe0d8',700);txt(lab[r],C+34,128+i*14,10,'#fff',700)});
+    txt(G.newBest?'new best!':'best '+best,C,204,12,G.newBest?'#ffc83d':'#cfe0d8',700)}}
+function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}press(e.clientY)});
+cv.addEventListener('pointermove',e=>{if(!pressed||dragY==null)return;const h=cv.getBoundingClientRect().height;tiltIn=Math.max(0,Math.min(75,(e.clientY-dragY)/(h*.5)*75))});
+/* On the device: call setTilt(degrees) from the motion-sensor loop instead of the drag above. */
+window.setTilt=d=>{pressed=true;tiltIn=Math.max(0,Math.min(75,d))};
+for(const ev of['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,release);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+$('start').addEventListener('click',()=>{newRound();$('start').textContent='Restart'});
+$('mute').addEventListener('click',e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.setAttribute('aria-pressed',String(muted))});
+}
+</script>
+</body>
+</html>
